@@ -9,6 +9,7 @@ from catalog.stations import StationRegistry
 from dispatch.issues import issue_cue
 from dispatch.round_store import RoundStore
 from dispatch.rounds import get_round_view, open_round
+from dispatch.switches import get_switch, submit_switch
 from relay_core import (ApiError, JsonHandler, bind_service, data_path, database,
                         read_key_file, require_id, write_transaction)
 from routes.drafts import parse_route_draft
@@ -19,6 +20,7 @@ from settlement.close_round import close_round
 from settlement.evidence import StationEvidenceReader
 from settlement.export import get_manifest, initialize_manifests
 from settlement.progress import get_issue_status
+from settlement.switch_delivery import SwitchBasisDeliverer
 
 
 SAMPLE_PATH = Path(__file__).resolve().parents[1] / 'samples' / 'workday.json'
@@ -60,7 +62,11 @@ class OfficeRequestHandler(JsonHandler):
         if parts == ('rounds',):
             return 201, open_round(store, key, body)
         if parts == ('issues',):
-            return 200, issue_cue(store, key, body)
+            status, payload = issue_cue(store, key, body)
+            return status, payload
+        if parts == ('switches',):
+            status, payload = submit_switch(store, body, self.server.switch_deliverer)
+            return status, payload
         if len(parts) == 3 and parts[0] == 'rounds' and parts[2] == 'close':
             result = close_round(store, key, self.server.evidence_reader, parts[1])
             return result.status, result.payload
@@ -79,6 +85,8 @@ class OfficeRequestHandler(JsonHandler):
             return 200, _require_found(get_program_revision(db, identifier), 'program_not_found')
         if resource == 'rounds':
             return 200, get_round_view(RoundStore(db), identifier)
+        if resource == 'switches':
+            return get_switch(RoundStore(db), identifier)
         if resource == 'issues':
             return 200, get_issue_status(RoundStore(db), self.server.site_key,
                                          self.server.evidence_reader, identifier)
@@ -115,6 +123,7 @@ def serve_office(directory, peers, *, key=None, port=0, sample=False):
     server.db_path = path
     server.site_key = stored_key
     server.evidence_reader = reader
+    server.switch_deliverer = SwitchBasisDeliverer(peers)
     return server
 
 

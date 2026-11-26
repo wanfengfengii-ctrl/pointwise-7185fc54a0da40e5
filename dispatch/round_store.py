@@ -31,7 +31,19 @@ class RoundStore:
                 PRIMARY KEY (round_id, request),
                 FOREIGN KEY (round_id, issue_id) REFERENCES issues(round_id, issue_id)
             );
+            CREATE TABLE IF NOT EXISTS switches (
+                round_id TEXT NOT NULL,
+                route TEXT NOT NULL,
+                request TEXT NOT NULL UNIQUE,
+                from_version TEXT NOT NULL,
+                to_version TEXT NOT NULL,
+                state TEXT NOT NULL CHECK (state IN ('pending', 'active')),
+                PRIMARY KEY (round_id, route)
+            );
         ''')
+        columns = {row['name'] for row in self.db.execute('PRAGMA table_info(issue_requests)')}
+        if 'version' not in columns:
+            self.db.execute('ALTER TABLE issue_requests ADD COLUMN version TEXT')
 
     def write_transaction(self):
         return write_transaction(self.db)
@@ -49,6 +61,26 @@ class RoundStore:
 
     def update_round_status(self, round_id, state):
         self.db.execute('UPDATE rounds SET state = ? WHERE round_id = ?', (state, round_id))
+
+    def get_switch(self, request):
+        row = self.db.execute('''SELECT round_id, route, request, from_version, to_version, state
+                                 FROM switches WHERE request = ?''', (request,)).fetchone()
+        return None if row is None else dict(row)
+
+    def get_round_switch(self, round_id, route):
+        row = self.db.execute('''SELECT round_id, route, request, from_version, to_version, state
+                                 FROM switches WHERE round_id = ? AND route = ?''',
+                              (round_id, route)).fetchone()
+        return None if row is None else dict(row)
+
+    def add_switch(self, record):
+        self.db.execute('INSERT INTO switches VALUES (?, ?, ?, ?, ?, ?)',
+                        (record['round_id'], record['route'], record['request'],
+                         record['from_version'], record['to_version'], record['state']))
+
+    def activate_switch(self, round_id, route):
+        self.db.execute("UPDATE switches SET state = 'active' WHERE round_id = ? AND route = ?",
+                        (round_id, route))
 
     def next_issue_sequence(self, round_id):
         return self.db.execute('SELECT COALESCE(MAX(sequence), 0) + 1 FROM issues WHERE round_id = ?',

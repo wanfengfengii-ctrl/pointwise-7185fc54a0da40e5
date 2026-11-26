@@ -6,6 +6,8 @@ from stations.receipt_proofs import encode_receipt
 from stations.receipt_store import ReceiptStore
 from stations.receive import receive_issue
 from stations.round_manifest import initialize_station_rounds, load_station_round
+from stations.switch_basis import (initialize_switch_bases, read_switch_basis,
+                                   save_switch_basis)
 
 
 class StationRequestHandler(JsonHandler):
@@ -19,6 +21,16 @@ class StationRequestHandler(JsonHandler):
                     raise ApiError(409, 'wrong_station', station=station)
                 with store.write_transaction():
                     return 200, load_station_round(db, key, station, body.get('view'))
+            if method == 'POST' and parts == ('switch-bases',):
+                if require_id(body.get('station'), 'station') != station:
+                    raise ApiError(409, 'wrong_station', station=station)
+                return 200, save_switch_basis(db, station, body.get('basis'), key)
+            if method == 'GET' and len(parts) == 3 and parts[0] == 'switch-bases':
+                record = read_switch_basis(db, station, parts[1], parts[2])
+                if record is None:
+                    raise ApiError(404, 'switch_basis_not_found',
+                                   station=station, round_id=parts[1], route=parts[2])
+                return 200, record
             if method == 'POST' and parts == ('receipts',):
                 return receive_issue(store, key, body)
             if method == 'GET' and len(parts) == 2 and parts[0] == 'facts':
@@ -36,6 +48,7 @@ def initialize_station(directory, station, *, key=None):
     with database(path) as db:
         stored_key = bind_service(db, f'station:{station}', key)
         initialize_station_rounds(db)
+        initialize_switch_bases(db)
         ReceiptStore(db, station).initialize()
     return path, stored_key
 

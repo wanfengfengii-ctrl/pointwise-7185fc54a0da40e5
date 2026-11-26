@@ -26,7 +26,7 @@ def receive_issue(store, key, data):
             return 200, build_onward_result(stored).as_record()
 
         view = get_station_round(store.db, station, round_id)
-        stop = require_fixed_stop(view, envelope)
+        stop = require_fixed_stop(store.db, view, envelope)
         predecessor = check_predecessor(key, envelope, stop, supplied)
         if not predecessor.ready:
             return 202, {'state': 'waiting_predecessor', 'previous_station': predecessor.station}
