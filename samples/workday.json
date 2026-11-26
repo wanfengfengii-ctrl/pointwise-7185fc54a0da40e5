@@ -1,0 +1,24 @@
+{
+  "stations": [
+    {"station": "A", "categories": ["props"]},
+    {"station": "B", "categories": ["props"]},
+    {"station": "C", "categories": ["props"]},
+    {"station": "D", "categories": ["lights"]}
+  ],
+  "programs": [
+    {"revision": "paper-lantern-1", "segments": [
+      {"segment": "opening", "cues": [
+        {"cue": "set-lantern", "category": "props", "body": "  摆好纸灯\n"},
+        {"cue": "warm-light", "category": "lights", "body": "暖灯预备"}
+      ]},
+      {"segment": "change", "cues": [
+        {"cue": "move-crate", "category": "props", "body": "移走木箱"}
+      ]}
+    ]}
+  ],
+  "routes": [
+    {"route": "props-line", "version": "v1", "category": "props", "stations": ["A", "B", "C"], "terminal": "C"},
+    {"route": "props-line", "version": "v2", "category": "props", "stations": ["A", "C", "B"], "terminal": "B"},
+    {"route": "lights-line", "version": "v1", "category": "lights", "stations": ["D"], "terminal": "D"}
+  ]
+}
